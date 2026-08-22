@@ -49,10 +49,21 @@ public interface BetterDialogueConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "customFontFamily",
+		name = "Custom system font",
+		description = "Optional installed font family name; overrides Font",
+		position = 2
+	)
+	default String customFontFamily()
+	{
+		return "";
+	}
+
+	@ConfigItem(
 		keyName = "fontSize",
 		name = "Font Size",
 		description = "Size of dialogue text in pixels",
-		position = 2
+		position = 3
 	)
 	@Range(min = 10, max = 24)
 	default int fontSize()
@@ -64,7 +75,7 @@ public interface BetterDialogueConfig extends Config
 		keyName = "boldText",
 		name = "Bold",
 		description = "Use bold weight for dialogue text",
-		position = 3
+		position = 4
 	)
 	default boolean boldText()
 	{
@@ -75,7 +86,7 @@ public interface BetterDialogueConfig extends Config
 		keyName = "antiAlias",
 		name = "Anti-aliasing",
 		description = "Smooth font edges (disable for a crisper pixel look)",
-		position = 4
+		position = 5
 	)
 	default boolean antiAlias()
 	{
@@ -89,7 +100,7 @@ public interface BetterDialogueConfig extends Config
 	@ConfigSection(
 		name = "Dialogue Types",
 		description = "Toggle which dialogues get replaced",
-		position = 5
+		position = 6
 	)
 	String dialogueTypes = "dialogueTypes";
 
@@ -98,7 +109,7 @@ public interface BetterDialogueConfig extends Config
 		name = "NPC Dialogue",
 		description = "",
 		section = "dialogueTypes",
-		position = 6
+		position = 7
 	)
 	default boolean replaceNpc()
 	{
@@ -110,7 +121,7 @@ public interface BetterDialogueConfig extends Config
 		name = "Player Dialogue",
 		description = "",
 		section = "dialogueTypes",
-		position = 7
+		position = 8
 	)
 	default boolean replacePlayer()
 	{
@@ -122,7 +133,7 @@ public interface BetterDialogueConfig extends Config
 		name = "Option Menus",
 		description = "",
 		section = "dialogueTypes",
-		position = 8
+		position = 9
 	)
 	default boolean replaceOptions()
 	{
@@ -134,7 +145,7 @@ public interface BetterDialogueConfig extends Config
 		name = "Item/Action Dialogue",
 		description = "",
 		section = "dialogueTypes",
-		position = 9
+		position = 10
 	)
 	default boolean replaceSprite()
 	{

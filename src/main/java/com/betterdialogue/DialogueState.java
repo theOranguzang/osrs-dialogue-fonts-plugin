@@ -63,7 +63,7 @@ public class DialogueState
 
 	// ---------- live widget references (used to get on-screen bounds) ----------
 
-	/** The body-text widget whose text has been blanked. */
+	/** The body-text widget whose native font has been suppressed. */
 	private final Widget textWidget;
 
 	/** Name/title widget (may be {@code null}). */

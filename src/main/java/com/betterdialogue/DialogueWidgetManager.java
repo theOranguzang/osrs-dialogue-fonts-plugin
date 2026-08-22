@@ -41,17 +41,13 @@ import java.util.regex.Pattern;
 
 /**
  * Detects active dialogue widgets each client tick, extracts their text into a
- * {@link DialogueState} snapshot, and hides the original widget text so the
- * {@link BetterDialogueOverlay} can paint its own replacement text on top.
+ * {@link DialogueState} snapshot, and suppresses native glyph rendering so the
+ * {@link BetterDialogueOverlay} can paint replacement text on top.
  *
- * <h3>Capture-then-blank contract</h3>
- * Widget text is only parsed into the per-type cache when {@code getText()}
- * returns a non-empty string (i.e. on the first frame the engine provides new
- * dialogue text).  On every subsequent frame the widget is already blank
- * (because we called {@code setText("")} the previous frame), so we leave the
- * cache untouched and the overlay continues to render the last good snapshot.
- * This prevents the "blank frame" bug where a freshly-blanked widget produces
- * an empty segment list and the overlay paints nothing.
+ * <h3>Capture-then-suppress contract</h3>
+ * Widget text remains intact for native input handling and is parsed into the
+ * per-type cache before its bitmap font is suppressed.  The overlay then paints
+ * the same content with the configured TrueType font.
  *
  * <h3>Cache lifetime</h3>
  * When the active dialogue type changes (or no dialogue is open), the cache for
@@ -79,13 +75,12 @@ public class DialogueWidgetManager
 	// -------------------------------------------------------------------------
 
 	/**
-	 * Text colour used to camouflage option-menu widget text against the
-	 * parchment background.  The engine key handler (1–5 shortcuts) reads
-	 * widget text content, not colour, so keeping the text intact while making
-	 * it invisible preserves keyboard selection.
-	 * Value matches the vanilla OSRS dialogue parchment: {@code #D6CCAF}.
+	 * Invalid font id used to suppress a widget's native text rendering without
+	 * changing its text, bounds, or listeners.  Keeping those properties intact
+	 * preserves the game's click, spacebar, and mouse-over behaviour while the
+	 * overlay paints the configured font.
 	 */
-	static final int OPTION_CAMOUFLAGE_COLOR = 0xD6CCAF;
+	static final int HIDDEN_FONT_ID = -1;
 
 	private static final int NPC_CHILD_NAME     = 4;
 	private static final int NPC_CHILD_TEXT     = 6;
@@ -126,25 +121,20 @@ public class DialogueWidgetManager
 	private BetterDialogueConfig config;
 
 	// -------------------------------------------------------------------------
-	// Original-text store (for shutdown restoration)
+	// Original widget state (for shutdown restoration)
 	// -------------------------------------------------------------------------
 
-	/** Maps each blanked widget to its original text so it can be restored on shutdown. */
-	private final Map<Widget, String> savedTexts = new HashMap<>();
-
 	/**
-	 * Maps each camouflaged option widget to its original text colour so it
-	 * can be restored on shutdown.  Option widgets are camouflaged rather than
-	 * blanked so the engine key handler (1–5) can still read their text.
+	 * Maps each visually suppressed widget to its original font id so it can be
+	 * restored when the plugin is disabled.
 	 */
-	private final Map<Widget, Integer> savedColors = new HashMap<>();
+	private final Map<Widget, Integer> savedFontIds = new HashMap<>();
 
 	// -------------------------------------------------------------------------
 	// Per-type text caches
 	//
-	// These are populated ONLY when the engine provides non-empty widget text.
-	// They are preserved on frames where the widget is already blank (because we
-	// blanked it ourselves), ensuring the overlay always has something to paint.
+	// These are populated when the engine provides non-empty widget text and kept
+	// as a fallback for the brief transition between dialogue widget instances.
 	// -------------------------------------------------------------------------
 
 	private List<TextSegment> cachedNpcBody     = Collections.emptyList();
@@ -164,8 +154,7 @@ public class DialogueWidgetManager
 	/**
 	 * Stable reference to the title dynamic child widget (dynamic index 0 of the
 	 * options container).  Preserved across frames so {@link BetterDialogueOverlay}
-	 * can re-camouflage it in {@code reBlankWidgets()} even on frames where the
-	 * text colour has already been set.
+	 * can re-suppress it during rendering if a client script resets its font.
 	 */
 	private Widget       cachedOptionTitleWidget = null;
 
@@ -200,37 +189,24 @@ public class DialogueWidgetManager
 	}
 
 	/**
-	 * Restores every widget whose text was blanked and clears all caches.
+	 * Restores every widget whose native font was suppressed and clears all caches.
 	 * Must be called from the plugin's {@code shutDown()} so nothing is left
 	 * in a broken state after the plugin is disabled.
 	 */
 	public void restoreAll()
 	{
-		for (Map.Entry<Widget, String> entry : savedTexts.entrySet())
+		for (Map.Entry<Widget, Integer> entry : savedFontIds.entrySet())
 		{
 			try
 			{
-				entry.getKey().setText(entry.getValue());
+				entry.getKey().setFontId(entry.getValue());
 			}
 			catch (Exception e)
 			{
-				log.warn("Failed to restore widget text", e);
+				log.warn("Failed to restore widget font", e);
 			}
 		}
-		savedTexts.clear();
-
-		for (Map.Entry<Widget, Integer> entry : savedColors.entrySet())
-		{
-			try
-			{
-				entry.getKey().setTextColor(entry.getValue());
-			}
-			catch (Exception e)
-			{
-				log.warn("Failed to restore widget text color", e);
-			}
-		}
-		savedColors.clear();
+		savedFontIds.clear();
 
 		clearCacheFor(DialogueType.NPC_DIALOGUE);
 		clearCacheFor(DialogueType.PLAYER_DIALOGUE);
@@ -303,10 +279,10 @@ public class DialogueWidgetManager
 			}
 		}
 
-		// ---- Blank name + body; camouflage continue so spacebar still works ----
-		blankWidget(textWidget);
-		blankWidget(nameWidget);
-		camouflageWidget(continueWidget); // setTextColor, not setText("") — engine needs text for spacebar
+		// Keep content and listeners live; suppress only native glyph rendering.
+		hideWidgetText(textWidget);
+		hideWidgetText(nameWidget);
+		hideWidgetText(continueWidget);
 
 		// If we've never seen any text yet, nothing to render
 		if (cachedNpcBody.isEmpty())
@@ -356,9 +332,9 @@ public class DialogueWidgetManager
 			}
 		}
 
-		blankWidget(textWidget);
-		blankWidget(nameWidget);
-		camouflageWidget(continueWidget); // setTextColor, not setText("") — engine needs text for spacebar
+		hideWidgetText(textWidget);
+		hideWidgetText(nameWidget);
+		hideWidgetText(continueWidget);
 
 		if (cachedPlayerBody.isEmpty())
 		{
@@ -397,17 +373,17 @@ public class DialogueWidgetManager
 			return null;
 		}
 
-		// ---- Capture + camouflage the title (dynamic child 0) ----
+		// ---- Capture + suppress the title (dynamic child 0) ----
 		Widget titleWidget = dynChildren[0];
-		cachedOptionTitleWidget = titleWidget; // preserve ref for reBlankWidgets()
+		cachedOptionTitleWidget = titleWidget;
 		String titleRaw = titleWidget.getText();
 		if (titleRaw != null && !titleRaw.isEmpty())
 		{
 			cachedOptionTitle = stripTags(titleRaw);
 		}
-		camouflageWidget(titleWidget);
+		hideWidgetText(titleWidget);
 
-		// ---- Capture + camouflage each option (dynamic children 1..n) ----
+		// ---- Capture + suppress each option (dynamic children 1..n) ----
 		List<String> freshTexts  = new ArrayList<>();
 		List<Widget> liveWidgets = new ArrayList<>();
 
@@ -428,7 +404,7 @@ public class DialogueWidgetManager
 				freshTexts.add(stripTags(optText));
 			}
 
-			camouflageWidget(opt);
+			hideWidgetText(opt);
 		}
 
 		if (!freshTexts.isEmpty())
@@ -439,7 +415,7 @@ public class DialogueWidgetManager
 		}
 		else if (!liveWidgets.isEmpty())
 		{
-			// Options already blank (we blanked them last frame) — update bounds refs only
+			// Keep current widget references so bounds and other-plugin colours stay live.
 			cachedOptionWidgets = liveWidgets.toArray(new Widget[0]);
 		}
 
@@ -454,7 +430,7 @@ public class DialogueWidgetManager
 			null,
 			cachedOptionTexts,
 			container,               // textWidget — used for bounds & visibility checks
-			cachedOptionTitleWidget, // nameWidget — re-blanked by reBlankWidgets()
+			cachedOptionTitleWidget,
 			null,
 			cachedOptionWidgets,     // option dynamic children
 			""                       // no continue widget for option dialogue
@@ -499,8 +475,8 @@ public class DialogueWidgetManager
 			}
 		}
 
-		blankWidget(textWidget);
-		blankWidget(continueWidget); // setText("") — sprite dialogues don't rely on spacebar
+		hideWidgetText(textWidget);
+		hideWidgetText(continueWidget);
 
 		if (cachedSpriteBody.isEmpty())
 		{
@@ -559,52 +535,26 @@ public class DialogueWidgetManager
 	}
 
 	// -------------------------------------------------------------------------
-	// Widget blanking / camouflage
+	// Native text suppression
 	// -------------------------------------------------------------------------
 
-
 	/**
-	 * Saves a widget's original text (for shutdown restoration) then blanks it.
-	 * The original is saved only on the first call per widget so we never
-	 * overwrite a real value with our own empty string.
+	 * Suppresses a widget's native glyphs by assigning an invalid font id while
+	 * leaving the widget text and listeners untouched.  This avoids the visible
+	 * ghost text caused by parchment-colour camouflage and retains native input
+	 * handling.  The original font id is saved only once for shutdown restore.
 	 */
-	private void blankWidget(Widget widget)
+	void hideWidgetText(Widget widget)
 	{
 		if (widget == null)
 		{
 			return;
 		}
-		String current = widget.getText();
-		if (current == null)
+		if (!savedFontIds.containsKey(widget))
 		{
-			return;
+			savedFontIds.put(widget, widget.getFontId());
 		}
-		if (!current.isEmpty() && !savedTexts.containsKey(widget))
-		{
-			savedTexts.put(widget, current);
-		}
-		widget.setText("");
-	}
-
-	/**
-	 * Camouflages an option widget by setting its text colour to the parchment
-	 * background colour ({@link #OPTION_CAMOUFLAGE_COLOR}) rather than blanking
-	 * its text.  This keeps the text content intact so the engine's 1–5 key
-	 * handler can still read it, while making it visually invisible.
-	 * The original colour is saved on the first call so it can be restored on
-	 * shutdown.
-	 */
-	private void camouflageWidget(Widget widget)
-	{
-		if (widget == null)
-		{
-			return;
-		}
-		if (!savedColors.containsKey(widget))
-		{
-			savedColors.put(widget, widget.getTextColor());
-		}
-		widget.setTextColor(OPTION_CAMOUFLAGE_COLOR);
+		widget.setFontId(HIDDEN_FONT_ID);
 	}
 
 	// -------------------------------------------------------------------------

@@ -1,89 +1,34 @@
 # Dialogue Fonts
 
-A RuneLite plugin that replaces the hard-to-read OSRS dialogue font with a clean, configurable system font.
+Customizable TrueType rendering for native Old School RuneScape dialogue.
 
-## Before / After
+## Features
 
-![img.png](img.png)
+- RuneLite font picker with installed system fonts and `~/.runelite/fonts`
+- configurable NPC/player dialogue, speaker, option, and status typography
+- Quest Helper-compatible option rendering: prefixes, semantic colors, hotkeys,
+  and listeners remain owned by Quest Helper while Dialogue Fonts owns typography
+- `Click here to continue`, space-to-continue, and `Please wait...` rendering
+- configurable colors, styles, smoothing, outline, shadow, and line spacing
+- adaptive wrapping for custom font sizes
+- overflow scrolling with an OSRS-like scrollbar
+- click and number-key option confirmation feedback
 
-![img_1.png](img_1.png)
 
-![img_2.png](img_2.png)
+## Compatibility
 
-![img_3.png](img_3.png)
+Dialogue Fonts is deliberately a last-mile renderer. The live widget text,
+colors, listeners, and choice semantics remain available to Jagex and other
+RuneLite plugins. The native bitmap font is suppressed only for rasterization,
+then the captured final state is rendered with the selected TrueType font.
 
-![img_4.png](img_4.png)
+## Credits
 
-## What it does
+Original plugin: **theOranguzang**
 
-Replaces the bitmap "Quill 8" cursive font in dialogue boxes with a readable font rendered via overlay. Covers:
-
-- **NPC dialogue** — the main conversation box
-- **Player dialogue** — your character's responses
-- **Option menus** — "Select an option" multi-choice
-- **Item/action dialogue** — "You light the logs", drop warnings, etc.
-
-Everything else (chatbox, overhead text, menus) is unchanged.
-
-## Configuration
-
-| Setting | Description | Default |
-|---|---|---|
-| Font | SansSerif, Serif, Monospaced, Dialog, Dialog Input | SansSerif |
-| Font Size | 10–24px | 14 |
-| Bold | Bold weight toggle | Off |
-| Anti-aliasing | Smooth font edges | On |
-| NPC Dialogue | Enable/disable per type | On |
-| Player Dialogue | Enable/disable per type | On |
-| Option Menus | Enable/disable per type | On |
-| Item/Action Dialogue | Enable/disable per type | On |
-
-Fonts are Java logical font names — they map to system defaults on every OS (Arial on Windows, Helvetica on Mac, DejaVu on Linux). No bundled font files, no missing font errors.
-
-## How it works
-
-The game renders dialogue text through widgets using a fixed bitmap font. RuneLite's Widget API can change text content but not the font, so this plugin:
-
-1. Detects visible dialogue widgets each tick
-2. Caches the text content
-3. Blanks the original widget text
-4. Paints replacement text via a `Graphics2D` overlay positioned over the dialogue box
-
-Click-to-continue and option selection work normally — click targets are widget bounds, not rendered text. Original text is restored on plugin shutdown.
-
-## Installation
-
-Available on the [RuneLite Plugin Hub](https://runelite.net/plugin-hub/). Search for "Dialogue Fonts" in the Plugin Hub within RuneLite.
-
-## Building from source
-
-Requires **JDK 11** (not 17, not 21, not the IntelliJ bundled JBR — those are
-incompatible with Gradle 8.10).
-
-IntelliJ IDEA automatically downloads a Temurin JDK 11 into `~/.jdks/` when
-you open the project. Use that for terminal builds:
-
-**Windows (PowerShell):**
-```powershell
-$env:JAVA_HOME = "$env:USERPROFILE\.jdks\temurin-11.0.30"
-$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-.\gradlew.bat clean build
-.\gradlew.bat run
-```
-
-If the folder name differs after an IntelliJ update, run `Get-ChildItem "$env:USERPROFILE\.jdks"` to find it.
-
-**macOS/Linux:**
-```bash
-export JAVA_HOME=~/.jdks/temurin-11.0.30
-./gradlew clean build
-./gradlew run
-```
-
-## Acknowledgments
-
-Inspired by [RuneLite issue #11729](https://github.com/runelite/runelite/issues/11729) — an accessibility feature request open since 2020.
+Extended renderer and compatibility work: **Frederick Campbell**
 
 ## License
 
-BSD 2-Clause
+BSD 2-Clause. See `LICENSE`.
+

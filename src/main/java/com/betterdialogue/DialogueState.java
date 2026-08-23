@@ -22,66 +22,39 @@
  * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
+
 package com.betterdialogue;
 
-import lombok.Data;
-import net.runelite.api.widgets.Widget;
-
+import java.awt.Color;
+import java.awt.Rectangle;
 import java.util.List;
+import lombok.Data;
 
 /**
- * Immutable snapshot of the currently active dialogue produced by
- * {@link DialogueWidgetManager} once per game tick.
- *
- * <p>Fields may be {@code null} when not applicable to the dialogue type
- * (e.g. {@code options} is only populated for {@link DialogueType#OPTION_DIALOGUE}).
+ * A render snapshot captured after Jagex/Quest Helper/other plugins have had a
+ * chance to mutate the dialogue, but before native glyph rasterization.
  */
 @Data
 public class DialogueState
 {
-	/** Which kind of dialogue is currently visible. */
 	private final DialogueType type;
 
-	/**
-	 * NPC name (for {@link DialogueType#NPC_DIALOGUE}) or player name
-	 * (for {@link DialogueType#PLAYER_DIALOGUE}), with markup stripped.
-	 * Also used as the title string for option menus.
-	 */
-	private final String npcName;
-
-	/**
-	 * Parsed body text as colour-annotated segments.
-	 * {@code null} for option dialogue (use {@link #options} instead).
-	 */
+	private final String speakerOrTitle;
 	private final List<TextSegment> bodySegments;
-
-	/**
-	 * Cleaned option strings for {@link DialogueType#OPTION_DIALOGUE}.
-	 * {@code null} for all other types.
-	 */
 	private final List<String> options;
+	private final String statusText;
 
-	// ---------- live widget references (used to get on-screen bounds) ----------
+	private final Rectangle bodyBounds;
+	private final Rectangle speakerBounds;
+	private final Rectangle[] optionBounds;
+	private final Rectangle statusBounds;
 
-	/** The body-text widget whose text has been blanked. */
-	private final Widget textWidget;
+	private final Color bodyBaseColor;
+	private final Color speakerColor;
+	private final Color optionTitleColor;
+	private final Color[] optionColors;
+	private final Color statusColor;
 
-	/** Name/title widget (may be {@code null}). */
-	private final Widget nameWidget;
-
-	/** "Click here to continue" widget (may be {@code null}). */
-	private final Widget continueWidget;
-
-	/**
-	 * Individual option widgets for {@link DialogueType#OPTION_DIALOGUE}.
-	 * {@code null} for all other types.
-	 */
-	private final Widget[] optionWidgets;
-
-	/**
-	 * Cached text from the "Click here to continue" / "Please wait..." widget,
-	 * tags stripped.  Empty string when the dialogue type has no continue widget
-	 * or the widget hasn't been seen yet.
-	 */
-	private final String continueText;
+	private final String dialogueKey;
 }
+

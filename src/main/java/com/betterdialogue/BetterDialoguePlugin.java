@@ -46,7 +46,7 @@ import javax.inject.Inject;
  *   └─ DialogueWidgetManager.getCurrentDialogue()
  *       ├─ detect visible dialogue widget
  *       ├─ extract + parse text
- *       ├─ blank original widget text (setText(""))
+ *       ├─ suppress the original widget font
  *       └─ return DialogueState snapshot
  *
  * BetterDialogueOverlay.render(Graphics2D)
@@ -56,12 +56,10 @@ import javax.inject.Inject;
  * </pre>
  *
  * <h3>Text hiding strategy</h3>
- * This plugin uses <em>Option A</em> from the blueprint: calling
- * {@link net.runelite.api.widgets.Widget#setText(String) Widget.setText("")}
- * each tick on the text children only.  The widget's click handler is bound to
- * widget bounds, not text content, so "Click here to continue" and option
- * selection remain fully functional.  Original text is restored in
- * {@link #shutDown()} via {@link DialogueWidgetManager#restoreAll()}.
+ * The plugin preserves native widget text, bounds, and listeners while assigning
+ * an invalid font id to suppress only the original glyph rendering. This keeps
+ * continue prompts and option selection fully interactive. Original font ids are
+ * restored in {@link #shutDown()} via {@link DialogueWidgetManager#restoreAll()}.
  */
 @Slf4j
 @PluginDescriptor(
@@ -95,7 +93,7 @@ public class BetterDialoguePlugin extends Plugin
 	protected void shutDown()
 	{
 		overlayManager.remove(overlay);
-		// Restore any widget text we blanked so nothing is left broken
+		// Restore suppressed widget fonts so nothing is left altered.
 		widgetManager.restoreAll();
 		// Clear the overlay state so stale text isn't painted after re-enable
 		overlay.setState(null);

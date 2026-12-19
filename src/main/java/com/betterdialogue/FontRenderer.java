@@ -74,18 +74,25 @@ public class FontRenderer
 	 */
 	public Font getFont()
 	{
-		String key = config.fontFamily().getJavaName()
+		String family = resolveFontFamily(config.fontFamily(), config.customFontFamily());
+		String key = family
 			+ "_" + config.fontSize()
 			+ "_" + config.boldText();
 
 		if (!key.equals(lastFontKey))
 		{
 			int style = config.boldText() ? Font.BOLD : Font.PLAIN;
-			cachedFont  = new Font(config.fontFamily().getJavaName(), style, config.fontSize());
+			cachedFont  = new Font(family, style, config.fontSize());
 			lastFontKey = key;
 			log.debug("Font rebuilt: {}", key);
 		}
 		return cachedFont;
+	}
+
+	static String resolveFontFamily(FontChoice configured, String custom)
+	{
+		String trimmed = custom == null ? "" : custom.trim();
+		return trimmed.isEmpty() ? configured.getJavaName() : trimmed;
 	}
 
 	/**
